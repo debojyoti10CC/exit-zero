@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Sprite, ItemIcon, HERO_SPRITES } from "./Sprites";
 import { sfx } from "../game/audio";
+import { isTouchDevice } from "../game/touch";
 import {
   World, CLASSES, PS, PHASE, PLAYER_CSS, RARITY_CSS, INV_SLOTS, itemLabel, itemValue, lootValue, fmtTime,
 } from "../game/world";
@@ -100,7 +101,7 @@ export function Title({ name, cls, onPick }: { name: string; cls: number; onPick
         </div>
         <div className="foot">
           <div>
-            <span className="press">▲▼ select · enter confirm</span>
+            <span className="press">{isTouchDevice ? "tap to select" : "▲▼ select · enter confirm"}</span>
           </div>
           <div style={{ marginTop: 8 }}>Fully on-chain · MagicBlock Ephemeral Rollups · VRF · Session keys</div>
         </div>
@@ -212,7 +213,7 @@ export function HeroSelect({ cls, setCls, name, setName, onDone }: { cls: number
         <div className="panel">
           <div className="px-title">Abilities</div>
           <div className="row" style={{ alignItems: "flex-start", gap: 8, marginBottom: 10 }}>
-            <span className="kbd">LMB</span>
+            <span className="kbd">{isTouchDevice ? "ATK" : "LMB"}</span>
             <div>
               <div className="gold mono" style={{ fontSize: 8, marginBottom: 2 }}>
                 {ABILITIES[cls][0].toUpperCase()}
@@ -221,7 +222,7 @@ export function HeroSelect({ cls, setCls, name, setName, onDone }: { cls: number
             </div>
           </div>
           <div className="row" style={{ alignItems: "flex-start", gap: 8 }}>
-            <span className="kbd">RMB</span>
+            <span className="kbd">{isTouchDevice ? "SPC" : "RMB"}</span>
             <div>
               <div className="gold mono" style={{ fontSize: 8, marginBottom: 2 }}>
                 {c.special.toUpperCase()}

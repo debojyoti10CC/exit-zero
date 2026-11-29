@@ -15,6 +15,7 @@ import { createGame } from "./game/GameScene";
 import { PracticeSession, loadWasm, type GameSession } from "./game/session";
 import { hud } from "./game/hudStore";
 import { sfx } from "./game/audio";
+import { isTouchDevice, enterMobileFullscreen } from "./game/touch";
 import {
   World, CLASSES, PS, PHASE, PLAYER_CSS, RARITY_CSS, RARITY_NAMES, ITEM_NAMES, itemLabel, itemValue, lootValue, fmtTime,
 } from "./game/world";
@@ -510,8 +511,15 @@ function GameView({ session, onExit, member, onAgain }: { session: GameSession; 
   }, [session]);
 
   return (
-    <div className="game-wrap" onContextMenu={(e) => e.preventDefault()}>
+    <div className="game-wrap" onContextMenu={(e) => e.preventDefault()} onPointerDown={enterMobileFullscreen}>
       <div ref={host} style={{ position: "absolute", inset: 0 }} />
+      {isTouchDevice && (
+        <div className="rotate-hint">
+          <div className="phone">📱</div>
+          ROTATE YOUR PHONE
+          <div className="muted small">EXIT//ZERO plays in landscape</div>
+        </div>
+      )}
       {!result && <Hud session={session} />}
       {paused && !result && (
         <div className="overlay">
@@ -551,8 +559,17 @@ function Settings() {
       </div>
       <h3>CONTROLS</h3>
       <div className="small muted" style={{ lineHeight: 1.9 }}>
-        <span className="kbd">WASD</span>move <span className="kbd">LMB</span>attack <span className="kbd">RMB</span>special <span className="kbd">SPACE</span>dodge <span className="kbd">E</span>
-        interact <span className="kbd">Q</span>potion <span className="kbd">TAB</span>pack <span className="kbd">M</span>map
+        {isTouchDevice ? (
+          <>
+            Left thumb: move (attacks auto-aim at the nearest threat). Right side: <span className="kbd">ATTACK</span>hold <span className="kbd">SPECIAL</span>
+            <span className="kbd">DODGE</span> <span className="kbd">USE</span>chests / vault <span className="kbd">POTION</span>
+          </>
+        ) : (
+          <>
+            <span className="kbd">WASD</span>move <span className="kbd">LMB</span>attack <span className="kbd">RMB</span>special <span className="kbd">SPACE</span>dodge <span className="kbd">E</span>
+            interact <span className="kbd">Q</span>potion <span className="kbd">TAB</span>pack <span className="kbd">M</span>map
+          </>
+        )}
       </div>
     </div>
   );
@@ -792,7 +809,20 @@ function HowTo({ go }: { go: (s: Screen) => void }) {
           </div>
           <div>
             <h3>CONTROLS</h3>
-            <div style={{ lineHeight: 2.2 }}>
+            {isTouchDevice && (
+              <div style={{ lineHeight: 2.2, marginBottom: 8 }}>
+                <div>
+                  <span className="kbd">LEFT THUMB</span> move (drag anywhere on the left)
+                </div>
+                <div>
+                  <span className="kbd">ATTACK</span> hold — auto-aims at the nearest threat
+                </div>
+                <div>
+                  <span className="kbd">SPECIAL</span> <span className="kbd">DODGE</span> <span className="kbd">USE</span> <span className="kbd">POTION</span> on the right
+                </div>
+              </div>
+            )}
+            <div style={{ lineHeight: 2.2, display: isTouchDevice ? "none" : undefined }}>
               <div>
                 <span className="kbd">W A S D</span> move
               </div>

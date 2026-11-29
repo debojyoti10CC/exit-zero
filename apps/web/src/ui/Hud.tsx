@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from "react";
-import { useHud, minimap } from "../game/hudStore";
+import { useHud, minimap, hud } from "../game/hudStore";
 import {
   CLASSES, PLAYER_CSS, PS, PHASE, MON, corruption, fmtTime, lootValue, portalsOpen, RARITY_CSS, itemLabel, itemValue, INV_SLOTS, TICKS_PER_SEC,
 } from "../game/world";
 import { ItemIcon, Sprite, HERO_SPRITES } from "./Sprites";
 import type { GameSession } from "../game/session";
 import { erExplorer, accountExplorer } from "../chain/config";
+import { isTouchDevice } from "../game/touch";
+import { TouchControls } from "./TouchControls";
 
 function Minimap({ big }: { big: boolean }) {
   const host = useRef<HTMLDivElement>(null);
@@ -102,7 +104,7 @@ export function Hud({ session }: { session: GameSession }) {
   const hero = HERO_SPRITES[me.cls][h.me % 2];
 
   return (
-    <div className="hud">
+    <div className={`hud ${isTouchDevice ? "touch" : ""}`}>
       <div className="hud-top">
         <div className={`timer ${left < 300 ? "warn" : ""}`}>{fmtTime(left)}</div>
         <div className="corrupt" title="Corruption">
@@ -195,7 +197,7 @@ export function Hud({ session }: { session: GameSession }) {
           </div>
         </div>
       )}
-      {me.state === PS.ALIVE && h.nearPrompt && <div className="prompt">{h.nearPrompt}</div>}
+      {me.state === PS.ALIVE && h.nearPrompt && <div className="prompt">{isTouchDevice ? h.nearPrompt.replace("[E]", "[USE]") : h.nearPrompt}</div>}
 
       {me.state === PS.ALIVE && (
         <div className="hud-bl">
@@ -218,6 +220,7 @@ export function Hud({ session }: { session: GameSession }) {
                 {me.hp} / {me.maxHp}
               </div>
             </div>
+            {!isTouchDevice && (
             <div className="skills">
               <Skill k="LMB" glyph={me.cls === 1 ? "✦" : me.cls === 2 ? "🗡" : "⚔"} cd={0} />
               <Skill k="RMB" glyph={me.cls === 0 ? "🛡" : me.cls === 1 ? "🔥" : "👁"} cd={spec} label={cls.special} />
@@ -225,6 +228,7 @@ export function Hud({ session }: { session: GameSession }) {
               <Skill k="Q" glyph="🧪" cd={me.potionReady > w.tick ? (me.potionReady - w.tick) / 30 : 0} count={me.potions} dim={me.potions === 0} />
               <Skill k="KEY" glyph="🗝" cd={0} count={me.keys} dim={me.keys === 0} />
             </div>
+            )}
           </div>
         </div>
       )}
@@ -256,8 +260,20 @@ export function Hud({ session }: { session: GameSession }) {
         </div>
       )}
 
+      {me.state === PS.ALIVE && isTouchDevice && (
+        <TouchControls
+          cls={me.cls}
+          special={cls.special}
+          spec={spec}
+          dodge={dodge}
+          potion={me.potionReady > w.tick ? (me.potionReady - w.tick) / 30 : 0}
+          potions={me.potions}
+          onMap={() => setBigMap((b) => !b)}
+        />
+      )}
+
       {h.inventoryOpen && me.state === PS.ALIVE && (
-        <div className="overlay pe" style={{ background: "rgba(0,0,0,0.6)" }}>
+        <div className="overlay pe" style={{ background: "rgba(0,0,0,0.6)" }} onClick={isTouchDevice ? () => hud.set({ inventoryOpen: false }) : undefined}>
           <div className="panel" style={{ width: 520 }}>
             <h2>PACK — {loot} UNBANKED</h2>
             <div className="items">
@@ -279,7 +295,7 @@ export function Hud({ session }: { session: GameSession }) {
                 ))}
             </div>
             <p className="muted small" style={{ marginTop: 14 }}>
-              Rare or better items you extract are recorded in the on-chain Relic Vault under your wallet. Press TAB to close.
+              Rare or better items you extract are recorded in the on-chain Relic Vault under your wallet. {isTouchDevice ? "Tap to close." : "Press TAB to close."}
             </p>
           </div>
         </div>

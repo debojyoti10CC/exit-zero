@@ -16,9 +16,22 @@ import { App } from "./App";
 import { installPixelKit } from "./ui/pixelKit";
 installPixelKit();
 import { BASE_RPC } from "./chain/config";
+import {
+  registerMwa, createDefaultAuthorizationCache, createDefaultChainSelector, createDefaultWalletNotFoundHandler,
+} from "@solana-mobile/wallet-standard-mobile";
+
+// Solana Mobile Wallet Adapter: on Android (Seeker / Seed Vault) this registers a
+// Wallet Standard wallet that hands signing to the phone's native wallet apps.
+registerMwa({
+  appIdentity: { name: "EXIT//ZERO", uri: window.location.origin, icon: "/icon-192.png" },
+  authorizationCache: createDefaultAuthorizationCache(),
+  chains: ["solana:devnet"],
+  chainSelector: createDefaultChainSelector(),
+  onWalletNotFound: createDefaultWalletNotFoundHandler(),
+});
 
 function Root() {
-  // Wallet Standard auto-detects Phantom, Solflare, Backpack, etc.
+  // Wallet Standard auto-detects Phantom, Solflare, Backpack, Mobile Wallet Adapter, etc.
   const wallets = useMemo(() => [], []);
   return (
     <ConnectionProvider endpoint={BASE_RPC}>

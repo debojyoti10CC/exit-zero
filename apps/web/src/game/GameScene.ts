@@ -3,6 +3,7 @@ import { makeAnims, makeTextures, registerAtlas } from "./textures";
 import { sfx } from "./audio";
 import { hud, minimap } from "./hudStore";
 import { ContractTracker } from "./contracts";
+import { touch, isTouchDevice } from "./touch";
 import type { GameSession, Snapshot } from "./session";
 import {
   World, Player, Monster, Drop, isWall, MAP_W, MAP_H, TILE, U2PX, PX, CLASSES, MON, PROJ, ITEM, CHEST, CHEST_STATE, PS, PHASE, EV, MS,
@@ -226,6 +227,7 @@ export class GameScene extends Phaser.Scene {
     this.input.mouse?.disableContextMenu();
     this.input.on("pointerdown", (p: Phaser.Input.Pointer) => {
       sfx.ensure();
+      if (isTouchDevice) return;
       if (p.rightButtonDown()) this.doSpecial();
       else {
         this.atkHeld = true;
@@ -242,6 +244,18 @@ export class GameScene extends Phaser.Scene {
     this.keys.ONE.on("down", () => this.doPotion());
     this.keys.TAB.on("down", () => hud.set({ inventoryOpen: !hud.get().inventoryOpen }));
     this.keys.ESC.on("down", () => this.hooks.onPauseToggle());
+    touch.actions = {
+      special: () => this.doSpecial(),
+      dodge: () => this.doDodge(),
+      interact: () => this.session.interact(),
+      potion: () => this.doPotion(),
+      menu: () => this.hooks.onPauseToggle(),
+    };
+    this.events.once("shutdown", () => {
+      touch.actions = null;
+      touch.mx = touch.my = 0;
+      touch.attack = false;
+    });
 
     // Minimap canvas (2px per tile)
     this.mmCanvas = document.createElement("canvas");
@@ -937,7 +951,39 @@ export class GameScene extends Phaser.Scene {
     this.session.combat(3, this.aim);
   }
 
+  /** Phones: aim at the nearest threat in reach, else where you are walking. */
+  autoAim(w: World, mx: number, my: number): number {
+    const me = this.pred!;
+    const reach = (TILE * 7) ** 2;
+    let best = Infinity;
+    let tx = 0;
+    let ty = 0;
+    for (const m of w.monsters) {
+      if (!m.kind || m.hp <= 0) continue;
+      const d = (m.x - me.x) ** 2 + (m.y - me.y) ** 2;
+      if (d < reach && d < best) {
+        best = d;
+        tx = m.x;
+        ty = m.y;
+      }
+    }
+    w.players.forEach((p, i) => {
+      if (i === this.me || p.state !== PS.ALIVE) return;
+      const d = (p.x - me.x) ** 2 + (p.y - me.y) ** 2;
+      // Rivals are only auto-targeted at close range, so betrayal stays a choice.
+      if (d < (TILE * 2.2) ** 2 && d < best && touch.attack) {
+        best = d;
+        tx = p.x;
+        ty = p.y;
+      }
+    });
+    if (best < Infinity) return radToByte(Math.atan2(ty - me.y, tx - me.x));
+    if (mx || my) return radToByte(Math.atan2(my, mx));
+    return this.aim;
+  }
+
   moveVec(): [number, number] {
+    if (touch.mx || touch.my) return [touch.mx, touch.my];
     const k = this.keys;
     let x = 0;
     let y = 0;
@@ -1011,10 +1057,14 @@ export class GameScene extends Phaser.Scene {
         this.pred.x = lerp(this.pred.x, meP.x, 0.08);
         this.pred.y = lerp(this.pred.y, meP.y, 0.08);
       }
-      // Aim from pointer
-      const ptr = this.input.activePointer;
-      const wp = this.cameras.main.getWorldPoint(ptr.x, ptr.y);
-      this.aim = radToByte(Math.atan2(wp.y - px(this.pred.y), wp.x - px(this.pred.x)));
+      if (isTouchDevice) {
+        this.aim = this.autoAim(w, mx, my);
+      } else {
+        // Aim from pointer
+        const ptr = this.input.activePointer;
+        const wp = this.cameras.main.getWorldPoint(ptr.x, ptr.y);
+        this.aim = radToByte(Math.atan2(wp.y - px(this.pred.y), wp.x - px(this.pred.x)));
+      }
       // Send at fixed rate
       if (time - this.lastSend > SEND_MS) {
         const moving = !!(mx || my || dodging);
@@ -1029,6 +1079,7 @@ export class GameScene extends Phaser.Scene {
         }
       }
       if (this.atkHeld && this.input.activePointer.leftButtonDown()) this.doAttack();
+      if (touch.attack) this.doAttack();
     }
 
     // --- Entities ---
@@ -1046,8 +1097,9 @@ export class GameScene extends Phaser.Scene {
       fx = px(this.pred.x);
       fy = px(this.pred.y);
       const ptr = this.input.activePointer;
-      const lx = (ptr.x - VIEW_W / 2) / ZOOM;
-      const ly = (ptr.y - VIEW_H / 2) / ZOOM;
+      const ar = angleRad(this.aim);
+      const lx = isTouchDevice ? Math.cos(ar) * 40 : (ptr.x - VIEW_W / 2) / ZOOM;
+      const ly = isTouchDevice ? Math.sin(ar) * 24 : (ptr.y - VIEW_H / 2) / ZOOM;
       fx += lx * 0.18;
       fy += ly * 0.18;
     } else {
