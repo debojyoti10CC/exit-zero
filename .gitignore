@@ -12,3 +12,5 @@ id.json
 trailer/frames/
 trailer/*.wav
 trailer/*.mp4
+Thumbs.db
+*.log
