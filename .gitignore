@@ -14,3 +14,5 @@ trailer/*.wav
 trailer/*.mp4
 Thumbs.db
 *.log
+.vscode/
+.idea/
